@@ -19,7 +19,6 @@
       overflow-x: hidden;
       -webkit-user-select: none;
       user-select: none;
-      touch-action: pan-y;
     }
 
     html, body, .app-container {
@@ -32,7 +31,7 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 40px 20px;
+      padding: 10px 20px;
       overflow-y: auto;
     }
 
@@ -165,7 +164,7 @@
       background: linear-gradient(135deg, rgba(255, 250, 255, 0.7) 0%, rgba(245, 248, 255, 0.7) 100%);
       border-radius: 12px;
       padding: 30px;
-      margin-bottom: 50px;
+      margin-bottom: 10px;
       box-shadow: 0 2px 12px rgba(139, 127, 168, 0.12);
     }
 
@@ -180,7 +179,7 @@
       border: 2px dashed #d8c4e4;
       border-radius: 8px;
       padding: 20px;
-      min-height: 60px;
+      min-height: 25px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -222,20 +221,51 @@
       color: #3a3a3a;
     }
 
+    .remove-btn {
+      background: #ff6b6b;
+      color: white;
+      border: none;
+      border-radius: 50%;
+      width: 28px;
+      height: 28px;
+      font-size: 18px;
+      cursor: pointer;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s ease;
+      padding: 0;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+
+    .drop-box.filled .remove-btn {
+      display: flex;
+    }
+
+    .remove-btn:hover {
+      background: #ff5252;
+      transform: scale(1.1);
+    }
+
+    .remove-btn:active {
+      transform: scale(0.95);
+    }
+
     .draggable-area {
       display: flex;
       flex-wrap: wrap;
       gap: 16px;
       justify-content: center;
-      margin-bottom: 40px;
-      padding: 0 20px;
+      margin-bottom: 5px;
+      /* padding: 0 20px; */
     }
 
     .draggable-item {
       background: linear-gradient(135deg, #fff5f8 0%, #f5f0ff 100%);
       border: 2px solid #e8d4f0;
       border-radius: 8px;
-      padding: 18px 24px;
+      padding: 10px 8px;
       cursor: pointer;
       font-size: 15px;
       color: #3a3a3a;
@@ -311,7 +341,7 @@
 
     @media (max-width: 768px) {
       .app-container {
-        padding: 20px 15px;
+        padding: 10px 15px;
       }
 
       .welcome-content {
@@ -360,7 +390,7 @@
 
       .drop-area {
         padding: 15px;
-        margin-bottom: 30px;
+        margin-bottom: 5px;
       }
 
       .drop-box {
@@ -379,9 +409,15 @@
         font-size: 12px;
       }
 
+      .remove-btn {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+      }
+
       .draggable-area {
         gap: 12px;
-        margin-bottom: 30px;
+        margin-bottom: 16px;
       }
 
       .draggable-item {
@@ -459,30 +495,35 @@
     <!-- Game Screen -->
     <div id="gameScreen" class="screen">
       <div class="game-content">
-        <div class="instruction-area">
+        <!-- <div class="instruction-area">
           <p class="instruction-text" id="instructionText">Drag and drop the steps into the correct order to create real change.</p>
-        </div>
+        </div> -->
         <div class="drop-area">
           <div class="drop-boxes" id="dropBoxes">
             <div class="drop-box" data-step="1">
               <span class="drop-box-label">Step 1</span>
               <span class="drop-box-content"></span>
+              <button class="remove-btn" title="Remove">×</button>
             </div>
             <div class="drop-box" data-step="2">
               <span class="drop-box-label">Step 2</span>
               <span class="drop-box-content"></span>
+              <button class="remove-btn" title="Remove">×</button>
             </div>
             <div class="drop-box" data-step="3">
               <span class="drop-box-label">Step 3</span>
               <span class="drop-box-content"></span>
+              <button class="remove-btn" title="Remove">×</button>
             </div>
             <div class="drop-box" data-step="4">
               <span class="drop-box-label">Step 4</span>
               <span class="drop-box-content"></span>
+              <button class="remove-btn" title="Remove">×</button>
             </div>
             <div class="drop-box" data-step="5">
               <span class="drop-box-label">Step 5</span>
               <span class="drop-box-content"></span>
+              <button class="remove-btn" title="Remove">×</button>
             </div>
           </div>
         </div>
@@ -524,6 +565,8 @@
     let draggedElement = null;
     let touchClone = null;
     let currentTouchTarget = null;
+    let autoScrollInterval = null;
+    let lastTouchY = 0;
 
     async function onConfigChange(config) {
       const baseFontStack = '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
@@ -616,6 +659,54 @@
       return newArray;
     }
 
+    function autoScroll(clientY) {
+      const scrollThreshold = 100;
+      const scrollSpeed = 10;
+      const container = document.querySelector('.app-container');
+      
+      if (clientY < scrollThreshold) {
+        container.scrollTop -= scrollSpeed;
+      } else if (clientY > window.innerHeight - scrollThreshold) {
+        container.scrollTop += scrollSpeed;
+      }
+    }
+
+    function startAutoScroll(clientY) {
+      lastTouchY = clientY;
+      if (!autoScrollInterval) {
+        autoScrollInterval = setInterval(() => {
+          if (draggedElement || touchClone) {
+            autoScroll(lastTouchY);
+          }
+        }, 50);
+      }
+    }
+
+    function stopAutoScroll() {
+      if (autoScrollInterval) {
+        clearInterval(autoScrollInterval);
+        autoScrollInterval = null;
+      }
+    }
+
+    function removeItemFromDropBox(dropBox) {
+      const placedText = dropBox.dataset.placedText;
+      if (!placedText) return;
+
+      dropBox.querySelector('.drop-box-content').textContent = '';
+      dropBox.dataset.placedText = '';
+      dropBox.classList.remove('filled');
+
+      const draggableArea = document.getElementById('draggableArea');
+      const items = draggableArea.querySelectorAll('.draggable-item');
+      items.forEach(item => {
+        if (item.dataset.text === placedText) {
+          item.classList.remove('placed');
+          item.style.opacity = '1';
+        }
+      });
+    }
+
     function initializeGame() {
       const draggableArea = document.getElementById('draggableArea');
       draggableArea.innerHTML = '';
@@ -651,6 +742,13 @@
         box.addEventListener('dragover', handleDragOver);
         box.addEventListener('drop', handleDrop);
         box.addEventListener('dragleave', handleDragLeave);
+
+        // Remove button click handler
+        const removeBtn = box.querySelector('.remove-btn');
+        removeBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          removeItemFromDropBox(box);
+        });
       });
 
       document.getElementById('feedbackMessage').classList.remove('show', 'success', 'error');
@@ -667,12 +765,15 @@
 
     function handleDragEnd(e) {
       e.target.classList.remove('dragging');
+      draggedElement = null;
+      stopAutoScroll();
     }
 
     function handleDragOver(e) {
       e.preventDefault();
       e.dataTransfer.dropEffect = 'move';
       e.currentTarget.classList.add('drag-over');
+      startAutoScroll(e.clientY);
     }
 
     function handleDragLeave(e) {
@@ -682,6 +783,7 @@
     function handleDrop(e) {
       e.preventDefault();
       e.currentTarget.classList.remove('drag-over');
+      stopAutoScroll();
 
       if (!draggedElement) return;
 
@@ -706,6 +808,7 @@
       document.body.appendChild(touchClone);
       
       draggedElement.style.opacity = '0.3';
+      lastTouchY = touch.clientY;
     }
 
     function handleTouchMove(e) {
@@ -717,6 +820,10 @@
       
       touchClone.style.left = touch.clientX - rect.width / 2 + 'px';
       touchClone.style.top = touch.clientY - rect.height / 2 + 'px';
+
+      // Auto-scroll when near edges
+      lastTouchY = touch.clientY;
+      startAutoScroll(touch.clientY);
 
       // Find drop box under touch
       const dropBoxes = document.querySelectorAll('.drop-box');
@@ -741,6 +848,7 @@
 
     function handleTouchEnd(e) {
       e.preventDefault();
+      stopAutoScroll();
       
       if (touchClone) {
         document.body.removeChild(touchClone);
